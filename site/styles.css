@@ -310,7 +310,7 @@ img { display: block; }
 .cmp .side.l { flex-direction: row-reverse; }
 .cmp .side .v { font-family: var(--display); font-weight: 600; min-width: 44px; }
 .cmp .side.l .v { text-align: right; }
-.cmp .track { flex: 1; height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; display: flex; }
+.cmp .track { flex: 1; height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; display: flex; padding: 0; margin: 0; gap: 0; }  /* reset: .track is also the track-record card */
 .cmp .side.l .track { justify-content: flex-end; }
 .cmp .track i { display: block; height: 100%; border-radius: 99px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
 .cmp .side.l .track i { background: var(--away); }
