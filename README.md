@@ -118,7 +118,12 @@ to the builder, and any trend can be saved as a single bet.
 
 **Click a trend** to open it: every game this season with the actual number, and an
 "at least / at most" control to try other lines. Example: "Reichard 3+ field goals, 5/6"
-→ set it to 4 and it shows 1/6, with the league norm and estimate recalculated for that line.
+→ set it to 4 and it shows 1/6, with the league norm and estimate recalculated for that line.
+
+**After the game** each trend shows whether it hit (✓/✗ with the actual number), or "Didn't play" /
+"No line" when it doesn't count, plus a summary at the top of the panel. NFL matchup picks get the same.
+The flag track record on each sport's page adds a line comparing how often trends actually hit with what
+their season rates said (streaks usually cool off, so expect the real number to be lower).
 
 ## NFL matchup edges and weather
 

@@ -214,7 +214,23 @@
         '<div class="tr-l">' + label + "</div></div>";
     };
     return '<div class="card track"><div class="tr-title">Flag track record<span>' + n + " finished flagged games</span></div>" +
-      cell("Moneyline", "ml") + cell(words(sport).over, "over") + cell(words(sport).leg3, "firstPeriod") + cell("All 3", "all3") + "</div>";
+      cell("Moneyline", "ml") + cell(words(sport).over, "over") + cell(words(sport).leg3, "firstPeriod") + cell("All 3", "all3") +
+      trendRecord(days) + "</div>";
+  }
+
+  // How trends (and NFL matchup picks) did in finished games, across every built day.
+  function trendRecord(days) {
+    function sum(k) {
+      var s = { n: 0, hits: 0, expected: 0 };
+      days.forEach(function (d) { var x = d[k]; if (x) { s.n += x.n; s.hits += x.hits; s.expected += x.expected; } });
+      return s;
+    }
+    var t = sum("trends"), p = sum("picks");
+    if (!t.n && !p.n) return "";
+    var line = function (label, s) {
+      return s.n ? "<span><b>" + label + ":</b> " + s.hits + "/" + s.n + " hit (<b>" + pct(s.hits / s.n) + "</b>) · their history said " + pct(s.expected / s.n) + "</span>" : "";
+    };
+    return '<div class="tr-trends">' + line("Trends", t) + line("Matchup picks", p) + "</div>";
   }
 
   function gameCard(g) {
@@ -398,6 +414,23 @@
     });
   }
 
+  // ---------- did it hit? (finished games) ----------
+  function resBadge(t) {
+    var r = t.result;
+    if (!r) return "";
+    if (r.hit === null) return '<span class="res dnp" title="Does not count">' + (t.kind === "player" ? "Didn't play" : "No line") + "</span>";
+    var v = r.v != null ? " " + (Math.round(r.v * 10) / 10) : "";
+    return '<span class="res ' + (r.hit ? "hit" : "miss") + '" title="' + (r.hit ? "Hit" : "Missed") + ' in this game">' + (r.hit ? "✓" : "✗") + v + "</span>";
+  }
+  function resTally(items) {
+    var n = 0, h = 0, exp = 0;
+    (items || []).forEach(function (t) {
+      if (!t.result || t.result.hit === null) return;
+      n++; if (t.result.hit) h++; exp += t.rate || 0;
+    });
+    return { n: n, hits: h, expected: exp };
+  }
+
   // ---------- NFL matchup edges + weather note ----------
   function signPct(x) { return x == null ? "—" : (x > 0 ? "+" : "−") + Math.round(Math.abs(x) * 100) + "%"; }
   function weatherNote(g) {
@@ -432,7 +465,7 @@
         return '<button class="mu-pick" data-pick="' + i + "-" + j + '"><img src="' + esc(p.headshot || "") + '" alt="" loading="lazy">' +
           '<span class="mu-pl"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(p.pos) + "</span><br>" + esc(line + " " + p.what) + "</span>" +
           '<span class="mu-st"><b class="num">' + p.hits + "/" + p.n + "</b><br><span class=\"faint\">avg " + num(p.avg, p.prop.stat === "any_td" ? 1 : 0) +
-          (p.proj != null ? " · proj " + p.proj : "") + "</span></span></button>";
+          (p.proj != null ? " · proj " + p.proj : "") + "</span>" + (p.result ? "<br>" + resBadge(p) : "") + "</span></button>";
       }).join("");
       return '<div class="mu-card ' + (over ? "up" : "down") + '"><div class="mu-top"><span class="mu-ico">' + (over ? "▲" : "▼") + "</span><b>" + esc(e.title) + "</b>" +
         (e.strength === "strong" ? '<span class="chip ' + (over ? "good" : "bad") + '">Strong</span>' : "") + "</div>" +
@@ -469,7 +502,7 @@
         : '<img class="tr-img" src="' + esc(logo(g.teams[t.team])) + '" alt="">';
       return '<div class="trend" data-i="' + i + '">' + img +
         '<div class="tr-main"><button class="tr-label tr-open" data-open="' + i + '" title="See every game and try other lines">' + esc(t.label) + ' <span class="tr-more">›</span></button>' +
-        '<div class="tr-sub">' +
+        '<div class="tr-sub">' + resBadge(t) +
         '<span class="num"><b>' + t.hits + "/" + t.n + "</b> games</span>" +
         "<span>normal " + pct(t.base) + "</span>" +
         (t.streak >= 3 ? '<span class="streak">' + t.streak + " in a row</span>" : "") +
@@ -498,7 +531,13 @@
         '<div class="panel-head"><div><h3>Trends <span class="count faint">' + list.length + "</span></h3>" +
         '<p class="hint" title="Hit in at least ' + pct(tcfg.min_hit_rate) + " of this season's games (min " + tcfg.min_games + ") and beat the league norm by " +
         Math.round((tcfg.min_gap || 0) * 100) + '+ points. The estimate next to your odds is pulled toward normal, because short streaks overstate things.">' +
-        "Bets that keep hitting this season, well above the league norm. Click one to see every game and try other lines.</p></div>" +
+        "Bets that keep hitting this season, well above the league norm. Click one to see every game and try other lines.</p>" +
+        (function () {
+          var s = resTally(list);
+          if (!s.n) return "";
+          return '<p class="res-sum"><b>This game: ' + s.hits + "/" + s.n + " hit (" + pct(s.hits / s.n) + ")</b> · their season rates said " + pct(s.expected / s.n) +
+            (list.length > s.n ? " · " + (list.length - s.n) + " didn't count" : "") + "</p>";
+        })() + "</div>" +
         '<div class="tr-tools">' + (g.trendsAll ? '<div class="seg" data-scope>' +
           '<button data-scope="league" class="' + (scope === "league" ? "on" : "") + '" title="Only matches in this competition">This competition</button>' +
           '<button data-scope="all" class="' + (scope === "all" ? "on" : "") + '" title="Also the teams\' matches in the other leagues and cups we track">All competitions</button></div>' : "") +

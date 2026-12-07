@@ -507,6 +507,8 @@ def build_day(day_str, today_str, cfg, src, injuries):
                                       **{k: sum(p[x] for x in parts) for k, parts in COMBOS.items()})
                         for p in (s or {}).get("players", [])} or None,
             }
+            home_log = team_logs([g], {g["id"]: s["lines"]} if s and s.get("lines") else {})[home][0]
+            trends.grade(game["trends"], TEAM_PROPS, trends.outcome(home_log, ("spread", "totalLine")), home, game["result"]["box"])
         out_games.append(game)
 
     scoring.assign_flags(out_games, cfg)
@@ -577,7 +579,8 @@ def write_index():
             data = json.load(f)
         ff = [g["result"]["legs"] for g in data["games"] if g["stomp"]["flag"] and g.get("result")]
         out.append({"date": d, "games": len(data["games"]), "flagged": sum(1 for g in data["games"] if g["stomp"]["flag"]),
-                    "flaggedFinal": len(ff), "hits": {k: sum(1 for l in ff if l[k]) for k in ("ml", "over", "firstPeriod", "all3")}})
+                    "flaggedFinal": len(ff), "hits": {k: sum(1 for l in ff if l[k]) for k in ("ml", "over", "firstPeriod", "all3")},
+                    "trends": trends.tally(data["games"])})
     with open(os.path.join(OUT_DIR, "index.json"), "w", encoding="utf-8") as f:
         json.dump({"days": out, "updatedAt": datetime.utcnow().replace(microsecond=0).isoformat() + "Z"}, f)
 

@@ -532,6 +532,11 @@ def build_week(season, week, cfg, src, wx=None):
                               "periods": periods, "regTotal": hs + as_,
                               "legs": {"ml": ml, "over": over, "firstPeriod": fp, "all3": ml and over and fp},
                               "box": final_rows.get(g["game_id"])}
+            home_log = team_logs([g], src["team_stats"], quarters).get(home) or [None]
+            o_home = trends.outcome(home_log[0], ("spread", "totalLine")) if home_log[0] else None
+            trends.grade(game["trends"], TEAM_PROPS, o_home, home, game["result"]["box"])
+            for e in game["matchups"]:
+                trends.grade(e["picks"], [], None, home, game["result"]["box"])
         out_games.append(game)
 
     scoring.assign_flags(out_games, cfg)
@@ -599,7 +604,9 @@ def write_index():
         ff = [g["result"]["legs"] for g in d["games"] if g["stomp"]["flag"] and g.get("result")]
         days.append({"date": k, "label": d["label"], "start": d["start"], "end": d["end"], "games": len(d["games"]),
                      "flagged": sum(1 for g in d["games"] if g["stomp"]["flag"]), "flaggedFinal": len(ff),
-                     "hits": {x: sum(1 for l in ff if l[x]) for x in ("ml", "over", "firstPeriod", "all3")}})
+                     "hits": {x: sum(1 for l in ff if l[x]) for x in ("ml", "over", "firstPeriod", "all3")},
+                     "trends": trends.tally(d["games"]),
+                     "picks": trends.tally([{"trends": [p for e in g.get("matchups") or [] for p in e["picks"]]} for g in d["games"]])})
     with open(os.path.join(OUT_DIR, "index.json"), "w", encoding="utf-8") as f:
         json.dump({"days": days, "updatedAt": datetime.utcnow().replace(microsecond=0).isoformat() + "Z"}, f)
 

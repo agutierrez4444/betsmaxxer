@@ -197,7 +197,7 @@ def team_trends(team, opp, slot, logs, league, props, cfg, extras=(), base_cache
                 leg["t"] = "away" if leg["t"] == "home" else "home"
         found.append({
             "vals": vals, "tags": [_tag(r) for r in rows], "dk": dk,
-            "kind": "team", "team": team, "label": p["label"].replace("{T}", team),
+            "kind": "team", "team": team, "key": p["key"], "label": p["label"].replace("{T}", team),
             "hits": hits, "n": n, "rate": round(rate, 3), "base": round(base, 3),
             "gap": round(rate - base, 3), "streak": _streak(flags),
             "ctx": ("%s side: %d/%d" % (opp, ohits, on)) if on else None,
@@ -265,3 +265,50 @@ def player_trends(team, opp, rows_by_player, all_rows, props, cfg, ctx_fn=None, 
 def finalize(items, cfg):
     items.sort(key=lambda t: (t["gap"], t["n"], t["rate"]), reverse=True)
     return items[: cfg.get("max_per_game", 30)]
+
+
+# ---------- after the game: did the trends hit? ----------
+
+def grade(items, props, o_home, home, box):
+    """Mark each trend with how it went in this finished game:
+    t["result"] = {"hit": True/False/None, "v": number or None}.
+    hit None = it doesn't count (player didn't play, no posted line...).
+    o_home: outcome() from the home team's side, box: {player id: {stat: value}}."""
+    by_key = {p["key"]: p for p in props}
+    box = {str(k): v for k, v in (box or {}).items()}
+    for t in items or []:
+        hit = v = None
+        if t["kind"] == "team":
+            p = by_key.get(t.get("key"))
+            if p and o_home:
+                o = o_home if t["team"] == home else mirror(o_home)
+                try:
+                    hit = _prop_test(p, o)
+                    if "leg" in p and "line" in p["leg"]:
+                        v = leg_value(p["leg"], o)
+                except (KeyError, IndexError, TypeError):
+                    hit = None
+        else:
+            pr = t.get("prop") or {}
+            row = box.get(str(pr.get("pid")))
+            if row is not None and row.get(pr.get("stat")) is not None:
+                v = row[pr["stat"]]
+                hit = v > pr["line"] if pr["side"] == "over" else v < pr["line"]
+        t["result"] = {"hit": None if hit is None else bool(hit), "v": v}
+    return items
+
+
+def tally(games, fields=("trends",)):
+    """{"n": graded trends, "hits": ..., "expected": sum of their history rates} for a day."""
+    n = hits = 0
+    exp = 0.0
+    for g in games:
+        for f in fields:
+            for t in g.get(f) or []:
+                r = t.get("result")
+                if not r or r["hit"] is None:
+                    continue
+                n += 1
+                hits += 1 if r["hit"] else 0
+                exp += t.get("rate") or 0
+    return {"n": n, "hits": hits, "expected": round(exp, 2)}

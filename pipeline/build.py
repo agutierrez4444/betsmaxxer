@@ -266,6 +266,8 @@ def build_day(day_str, today_str, cfg, shared):
         if res and res["state"] in nhl_api.FINAL_STATES:
             game["result"] = _result_for(res, fav, legs)
             game["result"]["box"] = nhl_trends.result_box(g["id"])
+            home_log = stats.team_logs([res])[home][0]
+            trends.grade(game["trends"], nhl_trends.TEAM_PROPS, trends.outcome(home_log), home, game["result"]["box"])
         elif res:
             game["state"] = res["state"]
         out_games.append(game)
@@ -357,6 +359,7 @@ def write_index():
             # how the flagged games actually did (only once they're final)
             "flaggedFinal": len(flagged_final),
             "hits": {k: sum(1 for l in flagged_final if l[k]) for k in ("ml", "over", "firstPeriod", "all3")},
+            "trends": trends.tally(data["games"]),
         })
     with open(os.path.join(OUT_DIR, "index.json"), "w", encoding="utf-8") as f:
         json.dump({"days": summary, "updatedAt": datetime.utcnow().replace(microsecond=0).isoformat() + "Z"}, f)

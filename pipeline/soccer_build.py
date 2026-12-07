@@ -528,6 +528,10 @@ def build_day(day_str, today_str, cfg, lg_cfg, src, others=None, summary=None):
                 "stats": log["st"],  # home perspective: F = home, A = away
                 "box": {p["id"]: {k: p[k] for k in RESULT_KEYS} for p in (s or {}).get("players", [])} or None,
             }
+            home_log = team_logs([g], {g["id"]: s["lines"]} if s and s.get("lines") else {})[home][0]
+            o_home = trends.outcome(home_log, ("totalLine", "st"))
+            for f in ("trends", "trendsAll"):
+                trends.grade(game.get(f), TEAM_PROPS, o_home, home, game["result"]["box"])
         out_games.append(game)
 
     scoring.assign_flags(out_games, cfg)
@@ -588,7 +592,8 @@ def write_index(league_dir):
             data = json.load(f)
         ff = [g["result"]["legs"] for g in data["games"] if g["stomp"]["flag"] and g.get("result")]
         out.append({"date": d, "games": len(data["games"]), "flagged": sum(1 for g in data["games"] if g["stomp"]["flag"]),
-                    "flaggedFinal": len(ff), "hits": {k: sum(1 for l in ff if l[k]) for k in ("ml", "over", "firstPeriod", "all3")}})
+                    "flaggedFinal": len(ff), "hits": {k: sum(1 for l in ff if l[k]) for k in ("ml", "over", "firstPeriod", "all3")},
+                    "trends": trends.tally(data["games"])})
     with open(os.path.join(league_dir, "index.json"), "w", encoding="utf-8") as f:
         json.dump({"days": out, "updatedAt": datetime.utcnow().replace(microsecond=0).isoformat() + "Z"}, f)
     return out
