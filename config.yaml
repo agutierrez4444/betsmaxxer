@@ -160,6 +160,28 @@ nfl:
   builder:
     min_edge: 0.05
 
+  # Matchup edges on the game page: a passing/rushing offense against a defense
+  # that gives up a lot of the same (ranks mix yards/game and yards/play, 1 = most).
+  matchups:
+    off_top: 8               # offense in the top N ...
+    def_bottom: 8            # ... against a defense that allows the N-th most or more
+    strong_top: 4            # both within the top 4 = "strong"
+    tough_def_top: 5         # "tough matchup": one of the 5 stingiest defenses ...
+    tough_off_below: 18      # ... against an offense ranked worse than this
+    min_games: 4             # player needs this many games to get a pick
+    pick_games: 8            # picks use the player's last N games
+    qb_rush_min: 25          # QB rushing pick only if he averages this many rush yds
+    td_min_rate: 0.3         # anytime-TD pick only if he scored in this share of games
+
+  # Weather note (extra info only, never changes flags). Open-Meteo forecast / history.
+  weather:
+    rain_prob: 70            # % chance of rain ...
+    rain_in_with_prob: 0.05  # ... with at least this much expected over the game (inches)
+    rain_in: 0.15            # or this much rain regardless
+    wind_mph: 15             # sustained wind
+    gust_mph: 35
+    snow_in: 0.3
+
   simulation:
     iterations: 20000
     shrink_games: 4          # NFL samples are small; pull toward league average

@@ -246,6 +246,10 @@
     }).join("") + (met.length > 4 ? '<span class="chip">+' + (met.length - 4) + "</span>" : "");
 
     if (g.lines && g.lines.draw && !r) chips = '<span class="chip">Draw ' + num(g.lines.draw, 2) + "</span>" + chips;
+    (g.matchups || []).slice().reverse().forEach(function (e) {
+      chips = '<span class="chip ' + (e.side === "over" ? "edge-up" : "edge-down") + '" title="' + esc(e.title) + '">' + (e.side === "over" ? "▲ " : "▼ ") +
+        esc(e.team) + " " + (e.type === "pass" ? "pass" : "run") + "</span>" + chips;
+    });
     var mk = marketFav(g);
     if (mk && mk !== fav) chips = '<span class="chip warn">Market favors ' + esc(mk) + "</span>" + chips;
 
@@ -343,6 +347,7 @@
       legsPanel(g, fav, dog, w, legsCfg, data.sport) +
       (sampleNote && w === "sample" ? '<p class="note">' + esc(sampleNote) + "</p>" : "") + "</div>" +
 
+      (nfl ? matchupPanel(g) : "") +
       '<div class="card panel builder" id="builder"></div>' +
       '<div class="card panel" id="trends"></div>' +
 
@@ -385,6 +390,62 @@
     });
     initBuilder(data, g);
     initTrends(data, g);
+    app.querySelectorAll("[data-pick]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var ij = el.getAttribute("data-pick").split("-");
+        openTrend(data, g, g.matchups[+ij[0]].picks[+ij[1]]);
+      });
+    });
+  }
+
+  // ---------- NFL matchup edges + weather note ----------
+  function signPct(x) { return x == null ? "—" : (x > 0 ? "+" : "−") + Math.round(Math.abs(x) * 100) + "%"; }
+  function weatherNote(g) {
+    var w = g.weather;
+    if (!w) return "";
+    var when = w.source === "forecast" ? "Forecast for kickoff (Open-Meteo) · can change until game day" : "Weather during the game";
+    var lg = w.league;
+    var team = function (ab) {
+      var t = (w.teams || {})[ab];
+      if (!t) return '<div class="wx-team"><b>' + esc(ab) + "</b> <span class=\"faint\">no bad-weather games in the last 2 seasons</span></div>";
+      return '<details class="wx-team"><summary><b>' + esc(ab) + "</b> in bad weather (" + t.n + " game" + (t.n === 1 ? "" : "s") + "): passing <b class=\"" + (t.passPct < 0 ? "wx-neg" : "wx-pos") + "\">" +
+        signPct(t.passPct) + "</b>, rushing <b class=\"" + (t.rushPct < 0 ? "wx-neg" : "wx-pos") + "\">" + signPct(t.rushPct) + "</b> vs their season average</summary>" +
+        t.games.map(function (x) {
+          return '<div class="wx-game"><span class="faint">' + esc(x.tag) + " " + (x.home ? "vs" : "@") + " " + esc(x.opp) + "</span> " +
+            x.pass + " pass yds (" + signPct(x.passPct) + ") · " + x.rush + " rush yds (" + signPct(x.rushPct) + ')<div class="faint">' + esc(x.why) + "</div></div>";
+        }).join("") + "</details>";
+    };
+    return '<div class="wx-note"><div class="wx-head"><span class="wx-bang">!!</span><div><b>Weather flag:</b> ' + esc(w.reasons.join(" · ")) +
+      " · " + w.temp + "°F. " + (w.source === "forecast" ? "Games like this usually lean on the run more than the pass." : "") +
+      (w.roof === "retractable" ? " <i>Retractable roof: it will probably be closed.</i>" : "") +
+      '<div class="faint">' + when + "</div></div></div>" +
+      (lg ? '<p class="wx-lg">Across the league (last 2 seasons, ' + lg.n + " games with weather like this): teams averaged " + lg.pass + " passing yds (<b class=\"" + (lg.passPct < 0 ? "wx-neg" : "wx-pos") + "\">" +
+        signPct(lg.passPct) + "</b>) and " + lg.rush + " rushing yds (<b class=\"" + (lg.rushPct < 0 ? "wx-neg" : "wx-pos") + "\">" + signPct(lg.rushPct) + "</b>) compared with normal games.</p>" : "") +
+      team(g.away) + team(g.home) + "</div>";
+  }
+  function matchupPanel(g) {
+    var list = g.matchups || [];
+    var cards = list.map(function (e, i) {
+      var over = e.side === "over";
+      var picks = e.picks.map(function (p, j) {
+        var line = p.prop.side + " " + p.prop.line;
+        return '<button class="mu-pick" data-pick="' + i + "-" + j + '"><img src="' + esc(p.headshot || "") + '" alt="" loading="lazy">' +
+          '<span class="mu-pl"><b>' + esc(p.name) + '</b> <span class="pos">' + esc(p.pos) + "</span><br>" + esc(line + " " + p.what) + "</span>" +
+          '<span class="mu-st"><b class="num">' + p.hits + "/" + p.n + "</b><br><span class=\"faint\">avg " + num(p.avg, p.prop.stat === "any_td" ? 1 : 0) +
+          (p.proj != null ? " · proj " + p.proj : "") + "</span></span></button>";
+      }).join("");
+      return '<div class="mu-card ' + (over ? "up" : "down") + '"><div class="mu-top"><span class="mu-ico">' + (over ? "▲" : "▼") + "</span><b>" + esc(e.title) + "</b>" +
+        (e.strength === "strong" ? '<span class="chip ' + (over ? "good" : "bad") + '">Strong</span>' : "") + "</div>" +
+        '<p class="mu-txt">' + esc(e.text) + "</p>" +
+        '<div class="mu-nums"><span>' + esc(e.team) + " offense <b>" + e.off.ypg + "</b> " + e.unit + " yds/gm (" + e.off.per + " " + e.perUnit + ")</span>" +
+        "<span>" + esc(e.opp) + " defense allows <b>" + e.def.ypg + "</b> (" + e.def.per + ")</span>" +
+        "<span>League avg " + e.lg + " → matchup projection <b>~" + e.proj + "</b></span></div>" +
+        (picks ? '<div class="mu-picks">' + picks + "</div>" : '<p class="faint">No player with enough games for a pick.</p>') + "</div>";
+    }).join("");
+    if (!cards && !g.weather) return "";
+    return '<div class="card panel"><h3>Matchup edges</h3><p class="hint">Passing and rushing offenses against the same side of the other defense (yards per game and per play). ' +
+      "Picks use each player's last games; the line is near his median, so the hit rate shows how often he clears it and <b>proj</b> scales his average by the matchup. Tap a pick to change the line or add it to the builder.</p>" +
+      weatherNote(g) + (cards ? '<div class="mu-grid">' + cards + "</div>" : '<p class="faint">No big passing or rushing mismatch in this game.</p>') + "</div>";
   }
 
   // ---------- trends ----------

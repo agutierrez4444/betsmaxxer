@@ -120,6 +120,20 @@ to the builder, and any trend can be saved as a single bet.
 "at least / at most" control to try other lines. Example: "Reichard 3+ field goals, 5/6"
 → set it to 4 and it shows 1/6, with the league norm and estimate recalculated for that line.
 
+## NFL matchup edges and weather
+
+Each NFL game page has a **Matchup edges** panel. A passing or rushing offense ranked in the top 8
+(yards per game and per play combined) facing a defense that gives up the 8th-most or more gets an
+**edge** (▲). A weak offense facing one of the 5 stingiest defenses gets a **tough matchup** (▼).
+Each one suggests props for the players most involved (QB, top 2 targets, lead RB): the line is near
+the player's median, with his hit rate and a matchup projection. Tap a pick for the trend popup.
+Edges also show as ▲/▼ chips on the week page. Thresholds: `config.yaml → nfl → matchups`.
+
+**Weather flag (!!):** for outdoor games, Open-Meteo's forecast (or the actual weather, for played games)
+over the game window. It shows only for heavy rain chance, wind, gusts or snow (`nfl → weather`),
+together with what similar weather did across the league and to each team in the last 2 seasons.
+It's information only: it never changes flags or picks.
+
 ## My bets
 
 Saved bets live in this browser. Results are graded automatically once the game is final
@@ -159,7 +173,8 @@ panel works.
   period, box scores, standings, player stats) and `api.nhle.com/stats` (PP% and PK%).
 - **NFL:** [nflverse](https://github.com/nflverse) (schedules with closing moneylines,
   spreads and totals, rest days, weekly player and team stats) and ESPN's public scoreboard
-  (quarter scores, logos).
+  (quarter scores, logos). Weather: [Open-Meteo](https://open-meteo.com) forecast and archive,
+  with stadium locations in `pipeline/nfl_stadiums.json`.
 - **NBA:** ESPN's public API (scoreboards with quarter scores and DraftKings lines, box
   scores, injury report). NBA.com's own stats site blocks automated requests, so it isn't used.
 - **Soccer:** ESPN's public API (match days, goal minutes, cards, team stats, DraftKings 3-way

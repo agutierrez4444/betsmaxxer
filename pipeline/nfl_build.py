@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 
 import yaml
 
-from . import nfl_api, nfl_scoring, scoring, stats, trends
+from . import nfl_api, nfl_matchups, nfl_scoring, nfl_weather, scoring, stats, trends
 from .nhl_api import ROOT
 
 OUT_DIR = os.path.join(ROOT, "site", "data", "nfl")
@@ -99,6 +99,9 @@ def team_logs(game_rows, team_stats, quarters):
                 "yds": _yards(ts), "ydsA": _yards(os_),
                 "pass": _f(ts.get("passing_yards")), "passA": _f(os_.get("passing_yards")),
                 "rush": _f(ts.get("rushing_yards")), "rushA": _f(os_.get("rushing_yards")),
+                "passAtt": _i(ts.get("attempts")), "passAttA": _i(os_.get("attempts")),
+                "rushAtt": _i(ts.get("carries")), "rushAttA": _i(os_.get("carries")),
+                "stadium": g["stadium_id"], "roof": g["roof"], "start": _eastern_to_utc(g["gameday"], g["gametime"]),
                 "to": _turnovers(ts), "toA": _turnovers(os_),
                 "tds": _i(ts.get("passing_tds")) + _i(ts.get("rushing_tds")) + _i(ts.get("special_teams_tds")) + _i(ts.get("def_tds")),
                 "fgA": _i(os_.get("fg_made")),  # field goals the opponent kicked against this team
@@ -359,7 +362,7 @@ def key_players(rows, team):
 
 # ---------- week build ----------
 
-def build_week(season, week, cfg, src):
+def build_week(season, week, cfg, src, wx=None):
     slate = [g for g in src["games"] if g["season"] == str(season) and g["game_type"] == "REG" and g["week"] == str(week)]
     if not slate:
         return None
@@ -408,6 +411,19 @@ def build_week(season, week, cfg, src):
         for pid in by_team[t]:
             by_team[t][pid].sort(key=lambda r: r["week"], reverse=True)
     logs_cur = {t: [r for r in logs.get(t, []) if r["season"] == season and r["periods"]] for t in teams}
+
+    # Matchup edges: passing/rushing offense vs the same side of the other team's defense.
+    mcfg = cfg["matchups"]
+    m_nums = {t: nfl_matchups.team_numbers(profiles[t]["_sampleGames"]) for t in teams}
+    m_ranks = nfl_matchups.rank_teams(m_nums)
+    team_weeks = {t: [r["week"] for r in logs.get(t, []) if r["season"] == season] for t in teams}
+    m_dists = {}
+
+    # Weather: what bad weather did in past games (this season and last), for the notes.
+    wx_league = None
+    if wx:
+        nfl_weather.history(logs, wx, {season - 1, season})
+        wx_league = nfl_weather.league_effect(logs)
     league_out = trends.league_outcomes(logs_cur, extras=("spread", "totalLine"))
     base_cache = {}
     dists = {}
@@ -494,6 +510,15 @@ def build_week(season, week, cfg, src):
                 t["label"] = _prop_label(t["name"], t["prop"])
             items += pt
         game["trends"] = trends.finalize(items, tcfg)
+        game["matchups"] = nfl_matchups.edges(away, home, m_ranks, m_nums, by_team, team_weeks, prows, m_dists, mcfg) + \
+            nfl_matchups.edges(home, away, m_ranks, m_nums, by_team, team_weeks, prows, m_dists, mcfg)
+        if wx:
+            final = g["home_score"] != ""
+            w = wx.at(g["stadium_id"], game["startTimeUTC"], season, g["roof"] if final else "")
+            if w and w["bad"]:
+                w["league"] = wx_league
+                w["teams"] = {t: nfl_weather.team_effect(logs.get(t, [])) for t in (away, home)}
+                game["weather"] = w
 
         if g["home_score"] != "" and g["away_score"] != "":
             hs, as_ = _i(g["home_score"]), _i(g["away_score"])
@@ -527,7 +552,7 @@ def build_week(season, week, cfg, src):
             "lineDefaults": {"total": legs["total_line_fallback"], "team": 20.5, "teamScope": "game", "spread": -3.5,
                              "periodTotal": 9.5},
         },
-        "trendDist": dists,
+        "trendDist": dict(m_dists, **dists),
         "games": out_games,
     }
 
@@ -601,13 +626,14 @@ def main():
             pcache[s] = nfl_api.player_weeks(s, season)
         return pcache[s]
     src = {"games": game_rows, "team_stats": team_stats, "espn": nfl_api.espn_week, "player_rows": prow}
+    wx = nfl_weather.Weather(datetime.utcnow().strftime("%Y-%m-%d"), cfg["weather"]) if cfg.get("weather") else None
 
     cur = current_week(game_rows, season)
     weeks = [args.week] if args.week else [w for w in range(cur - args.weeks_back, cur + 1) if w >= 1]
     os.makedirs(OUT_DIR, exist_ok=True)
     for wk in weeks:
         print("Building NFL %d week %d..." % (season, wk))
-        data = build_week(season, wk, cfg, src)
+        data = build_week(season, wk, cfg, src, wx)
         if data is None:
             continue
         with open(os.path.join(OUT_DIR, data["date"] + ".json"), "w", encoding="utf-8") as f:
@@ -615,6 +641,10 @@ def main():
         flagged = [g for g in data["games"] if g["stomp"]["flag"]]
         print("  %d games, %d flagged: %s" % (len(data["games"]), len(flagged), ", ".join(
             "%s vs %s (%d, %s)" % (g["stomp"]["fav"], g["stomp"]["dog"], g["stomp"]["score"], g["stomp"]["flag"]) for g in flagged)))
+        edges = [e for g in data["games"] for e in g["matchups"]]
+        print("  %d matchup edges: %s" % (len(edges), ", ".join("%s (%s)" % (e["title"], e["strength"]) for e in edges)))
+        wxg = [g for g in data["games"] if g.get("weather")]
+        print("  weather notes: %s" % (", ".join("%s@%s: %s" % (g["away"], g["home"], "; ".join(g["weather"]["reasons"])) for g in wxg) or "none"))
     write_index()
 
 
