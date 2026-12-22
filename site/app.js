@@ -1136,7 +1136,7 @@
     ];
     var head = '<div class="cmp-head"><span><img src="' + esc(logo(a)) + '" alt="">' + esc(a.abbrev) + "</span><span></span>" +
       '<span class="r">' + esc(b.abbrev) + '<img src="' + esc(logo(b)) + '" alt=""></span></div>';
-    return head + rows.map(function (r) {
+    return head + rows.filter(function (r) { return r[1] != null || r[2] != null; }).map(function (r) {
       var va = r[1], vb = r[2];
       var max = Math.max(Math.abs(va || 0), Math.abs(vb || 0)) || 1;
       var fmt = function (v) { return r[4] === "%" ? pct(v) : num(v, r[4]); };

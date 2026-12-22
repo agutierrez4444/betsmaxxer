@@ -331,8 +331,11 @@ def load_shared():
         }
     summary = {}
     if season_id:
-        for row in nhl_api.team_summary(season_id):
-            summary[row["teamFullName"]] = row
+        try:
+            for row in nhl_api.team_summary(season_id):
+                summary[row["teamFullName"]] = row
+        except RuntimeError as e:  # only PP%/PK% for display: never stop the build
+            print("  ! PP%/PK% unavailable, skipping (" + str(e) + ")")
     by_abbrev = {}
     for s in standings:
         full = "%s %s" % (s["placeName"]["default"], s["teamCommonName"]["default"])

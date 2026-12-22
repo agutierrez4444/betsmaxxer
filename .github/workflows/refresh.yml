@@ -7,7 +7,12 @@ on:
   schedule:
     - cron: "0 13 * * *"   # 13:00 UTC = 9am Eastern
     - cron: "0 21 * * *"   # 21:00 UTC = 5pm Eastern (catches late lineup/odds changes)
-  workflow_dispatch: {}     # "Run workflow" button in GitHub
+  workflow_dispatch:        # "Run workflow" button in GitHub
+    inputs:
+      days_back:
+        description: "Past days to rebuild (NHL, NBA, soccer), to fill a gap"
+        default: "3"
+        type: number
 
 permissions:
   contents: write
@@ -17,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TZ: America/New_York   # so "today" matches the NHL schedule
+      BACK: ${{ inputs.days_back && format('--days-back {0}', inputs.days_back) || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,11 +34,22 @@ jobs:
           key: data-cache-${{ github.run_id }}
           restore-keys: data-cache-
       - run: pip install -r requirements.txt
-      - run: python -m pipeline.build
-      - run: python -m pipeline.nfl_build
-      - run: python -m pipeline.nba_build
-      - run: python -m pipeline.soccer_build
+      # Each sport runs even if another one failed, and whatever was built is still
+      # committed. The run is still marked as failed, so GitHub sends the email.
+      - name: NHL
+        id: nhl
+        run: python -m pipeline.build $BACK
+      - name: NFL
+        if: ${{ !cancelled() && steps.nhl.outcome != 'skipped' }}
+        run: python -m pipeline.nfl_build
+      - name: NBA
+        if: ${{ !cancelled() && steps.nhl.outcome != 'skipped' }}
+        run: python -m pipeline.nba_build $BACK
+      - name: Soccer
+        if: ${{ !cancelled() && steps.nhl.outcome != 'skipped' }}
+        run: python -m pipeline.soccer_build $BACK
       - name: Commit data
+        if: ${{ !cancelled() && steps.nhl.outcome != 'skipped' }}
         run: |
           git config user.name "betsmaxxer-bot"
           git config user.email "actions@users.noreply.github.com"

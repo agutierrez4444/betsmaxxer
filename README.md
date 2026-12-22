@@ -175,7 +175,9 @@ panel works.
 ## Data sources
 
 - **NHL:** `api-web.nhle.com` (schedule with free moneyline odds, scores and goals by
-  period, box scores, standings, player stats) and `api.nhle.com/stats` (PP% and PK%).
+  period, box scores, standings, player stats).
+  Power play and penalty kill % came from `api.nhle.com/stats`, which stopped accepting season
+  requests on 2026-12-17; the build skips them and the page hides those rows.
 - **NFL:** [nflverse](https://github.com/nflverse) (schedules with closing moneylines,
   spreads and totals, rest days, weekly player and team stats) and ESPN's public scoreboard
   (quarter scores, logos). Weather: [Open-Meteo](https://open-meteo.com) forecast and archive,
